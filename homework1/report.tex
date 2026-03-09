@@ -1,0 +1,344 @@
+\documentclass[11pt,letterpaper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{array}
+\usepackage{longtable}
+
+% Page setup
+\geometry{margin=1in}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{Homework 1}
+\lhead{Deep Learning}
+\rfoot{Page \thepage}
+
+% Code listing style
+\lstset{
+    language=Python,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue}\bfseries,
+    stringstyle=\color{red},
+    commentstyle=\color{gray}\itshape,
+    showstringspaces=false,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!10},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=5pt
+}
+
+\begin{document}
+
+% Title Page
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+
+    {\Huge\bfseries Deep Learning\\[0.5cm]Homework 1 Report}
+
+    \vspace{1.5cm}
+
+    {\Large PyTorch Basics, Nearest Neighbor Classification,\\and Weather Forecasting}
+
+    \vspace{2cm}
+
+    \vfill
+
+    {\large\today}
+
+\end{titlepage}
+
+% Table of Contents
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+
+This report documents the implementation of Homework 1 for the Deep Learning course. The assignment covers fundamental PyTorch tensor operations and their application to machine learning tasks. The homework is divided into three parts:
+
+\begin{enumerate}
+    \item \textbf{PyTorch Basics} (40 points + 2 extra credit): Converting Python loop-based implementations to efficient PyTorch tensor operations.
+    \item \textbf{Nearest Neighbor Classifier} (30 points): Implementing a k-nearest neighbor algorithm using PyTorch.
+    \item \textbf{Weather Forecasting} (30 points): Building a temperature prediction system using tensor operations.
+\end{enumerate}
+
+\textbf{Final Score: 102/100} (including 2 extra credit points)
+
+% ============================================================================
+\section{Part 1: PyTorch Basics}
+% ============================================================================
+
+This section required converting 12 standard functions (plus 2 extra credit) from inefficient loop-based Python implementations to efficient PyTorch tensor operations. Key constraints included:
+\begin{itemize}
+    \item No loops (for, while, recursion)
+    \item Only PyTorch function calls
+    \item No numpy operations
+    \item No in-place assignments
+\end{itemize}
+
+\subsection{Solutions Overview}
+
+\begin{longtable}{@{}p{4cm}p{5cm}p{5.5cm}@{}}
+\toprule
+\textbf{Function} & \textbf{Solution} & \textbf{Explanation} \\
+\midrule
+\endfirsthead
+\multicolumn{3}{c}{\textit{(continued from previous page)}} \\
+\toprule
+\textbf{Function} & \textbf{Solution} & \textbf{Explanation} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\textit{(continued on next page)}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+
+\texttt{make\_it\_pytorch\_1} & \texttt{return x[::3]} & Slice indexing with step size 3 \\
+
+\texttt{make\_it\_pytorch\_2} & \texttt{return x.max(dim=-1).values} & Reduce along last dimension \\
+
+\texttt{make\_it\_pytorch\_3} & \texttt{return torch.unique(x)} & Built-in unique (sorted by default) \\
+
+\texttt{make\_it\_pytorch\_4} & \texttt{return (y > x.mean()).sum()} & Broadcast comparison and count \\
+
+\texttt{make\_it\_pytorch\_5} & \texttt{return x.T} & Matrix transpose property \\
+
+\texttt{make\_it\_pytorch\_6} & \texttt{return torch.diagonal(x)} & Extract main diagonal \\
+
+\texttt{make\_it\_pytorch\_7} & \texttt{return torch.diagonal(x.flip(1))} & Flip columns, then extract diagonal \\
+
+\texttt{make\_it\_pytorch\_8} & \texttt{return torch.cumsum(x, dim=0)} & Cumulative sum along axis \\
+
+\texttt{make\_it\_pytorch\_9} & \texttt{return x.cumsum(0).cumsum(1)} & 2D prefix sum via chained cumsum \\
+
+\texttt{make\_it\_pytorch\_10} & \texttt{return torch.where(x < c, torch.zeros\_like(x), x)} & Conditional element selection \\
+
+\texttt{make\_it\_pytorch\_11} & \texttt{return (x < c).nonzero().T} & Find indices meeting condition \\
+
+\texttt{make\_it\_pytorch\_12} & \texttt{return x[m]} & Boolean masking \\
+
+\texttt{extra\_1} & \texttt{return torch.diff(torch.cat([x, y]))} & Concatenate and differentiate \\
+
+\texttt{extra\_2} & \texttt{return (torch.abs(x[:,None]-y) < 1e-3).any(dim=1).sum()} & Broadcasting for pairwise comparison \\
+
+\end{longtable}
+
+\subsection{Key Concepts Demonstrated}
+
+\subsubsection{Slicing and Indexing}
+PyTorch supports NumPy-style slicing: \texttt{x[::3]} selects every third element without explicit loops.
+
+\subsubsection{Reduction Operations}
+Functions like \texttt{torch.max()}, \texttt{torch.sum()}, and \texttt{torch.mean()} accept a \texttt{dim} parameter to reduce along specific axes while preserving tensor structure.
+
+\subsubsection{Broadcasting}
+The expression \texttt{x[:, None] - y} broadcasts a 1D tensor against another, creating a 2D distance matrix. This enables efficient pairwise comparisons without explicit loops.
+
+\subsubsection{Cumulative Operations}
+\texttt{torch.cumsum()} computes running totals. Applying it twice (first along rows, then columns) produces a 2D prefix sum---a classic dynamic programming solution expressed declaratively.
+
+% ============================================================================
+\section{Part 2: Nearest Neighbor Classifier}
+% ============================================================================
+
+This section implements a k-nearest neighbor (k-NN) classifier using PyTorch tensor operations.
+
+\subsection{Algorithm Overview}
+
+The k-NN algorithm classifies new data points based on the labels of their closest neighbors in feature space. For regression, we average the labels of the k nearest neighbors.
+
+\subsection{Implementation Details}
+
+\subsubsection{Data Conversion}
+\begin{lstlisting}
+@classmethod
+def make_data(cls, x: list[list[float]], y: list[float]):
+    return torch.as_tensor(x), torch.as_tensor(y)
+\end{lstlisting}
+Converts Python lists to PyTorch tensors using \texttt{torch.as\_tensor()}, which efficiently shares memory when possible.
+
+\subsubsection{Computing Statistics}
+\begin{lstlisting}
+@classmethod
+def compute_data_statistics(cls, x: torch.Tensor):
+    return x.mean(dim=0, keepdim=True), x.std(dim=0, keepdim=True)
+\end{lstlisting}
+Computes per-feature mean and standard deviation with \texttt{keepdim=True} to maintain broadcasting compatibility.
+
+\subsubsection{Nearest Neighbor Search}
+\begin{lstlisting}
+def get_nearest_neighbor(self, x: torch.Tensor):
+    x_norm = self.input_normalization(x)
+    distances = ((self.data_normalized - x_norm) ** 2).sum(dim=1)
+    idx = distances.argmin()
+    return self.data[idx], self.label[idx]
+\end{lstlisting}
+
+The distance computation leverages broadcasting: subtracting the query point from all data points simultaneously, squaring element-wise, and summing along the feature dimension to get squared Euclidean distances.
+
+\subsubsection{K-Nearest Neighbors}
+\begin{lstlisting}
+def get_k_nearest_neighbor(self, x: torch.Tensor, k: int):
+    x_norm = self.input_normalization(x)
+    distances = ((self.data_normalized - x_norm) ** 2).sum(dim=1)
+    _, idx = torch.topk(distances, k, largest=False)
+    return self.data[idx], self.label[idx]
+\end{lstlisting}
+Uses \texttt{torch.topk()} with \texttt{largest=False} to efficiently find the k smallest distances.
+
+\subsubsection{K-NN Regression}
+\begin{lstlisting}
+def knn_regression(self, x: torch.Tensor, k: int):
+    _, labels = self.get_k_nearest_neighbor(x, k)
+    return labels.mean()
+\end{lstlisting}
+Simply averages the labels of the k nearest neighbors.
+
+\subsection{Normalization}
+
+Input normalization is critical for k-NN: features with larger scales would dominate the distance calculation. Standard normalization (z-score) ensures each feature contributes equally:
+\[
+x_{\text{norm}} = \frac{x - \mu}{\sigma}
+\]
+
+% ============================================================================
+\section{Part 3: Weather Forecasting}
+% ============================================================================
+
+This section implements weather analysis functions for temperature data collected at 10 time points per day.
+
+\subsection{Data Structure}
+
+Data is stored as a 2D tensor of shape \texttt{(num\_days, 10)}, where each row contains 10 temperature measurements for a single day.
+
+\subsection{Implementation Details}
+
+\subsubsection{Min/Max Per Day}
+\begin{lstlisting}
+def find_min_and_max_per_day(self):
+    return self.data.min(dim=1).values, self.data.max(dim=1).values
+\end{lstlisting}
+Reduces along the measurement dimension (dim=1) to find daily extremes.
+
+\subsubsection{Largest Temperature Drop}
+\begin{lstlisting}
+def find_the_largest_drop(self):
+    daily_avg = self.data.mean(dim=1)
+    return torch.diff(daily_avg).min()
+\end{lstlisting}
+Computes day-over-day differences of daily averages and finds the minimum (largest drop).
+
+\subsubsection{Most Extreme Measurement}
+\begin{lstlisting}
+def find_the_most_extreme_day(self):
+    daily_avg = self.data.mean(dim=1, keepdim=True)
+    diff = torch.abs(self.data - daily_avg)
+    idx = diff.argmax(dim=1)
+    return self.data[torch.arange(self.data.shape[0]), idx]
+\end{lstlisting}
+Finds the measurement that deviates most from each day's average. Uses advanced indexing with \texttt{torch.arange()} to select specific elements from each row.
+
+\subsubsection{Maximum Over Last K Days}
+\begin{lstlisting}
+def max_last_k_days(self, k: int):
+    return self.data[-k:].max(dim=1).values
+\end{lstlisting}
+Slices the last k days and reduces along measurements.
+
+\subsubsection{Temperature Prediction}
+\begin{lstlisting}
+def predict_temperature(self, k: int):
+    return self.data[-k:].mean()
+\end{lstlisting}
+A simple moving average predictor using the last k days of data.
+
+\subsubsection{Day Matching}
+\begin{lstlisting}
+def what_day_is_this_from(self, t: torch.FloatTensor):
+    diff = torch.abs(self.data - t).sum(dim=1)
+    return diff.argmin()
+\end{lstlisting}
+Finds the day with minimum sum of absolute differences (L1 distance) from the query pattern.
+
+% ============================================================================
+\section{Results}
+% ============================================================================
+
+\subsection{Grader Output Summary}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Section} & \textbf{Score} & \textbf{Maximum} \\
+\midrule
+Part 1: PyTorch Basics & 42 & 40 (+2 EC) \\
+Part 2: Nearest Neighbor & 30 & 30 \\
+Part 3: Weather Forecast & 30 & 30 \\
+\midrule
+\textbf{Total} & \textbf{102} & \textbf{100} \\
+\bottomrule
+\end{tabular}
+\caption{Final grading results}
+\end{table}
+
+\subsection{Individual Test Results}
+
+\textbf{Part 1 - PyTorch Basics:}
+\begin{itemize}
+    \item All 12 required functions: 40/40 points
+    \item Both extra credit functions: 2/2 points
+\end{itemize}
+
+\textbf{Part 2 - Nearest Neighbor Classifier:}
+\begin{itemize}
+    \item Data conversion (make\_data): 5/5 points
+    \item Statistics computation: 5/5 points
+    \item Input normalization: 5/5 points
+    \item Nearest neighbor search: 5/5 points
+    \item K-NN search and regression: 10/10 points
+\end{itemize}
+
+\textbf{Part 3 - Weather Forecasting:}
+\begin{itemize}
+    \item Min/max per day: 5/5 points
+    \item Largest drop detection: 5/5 points
+    \item Most extreme measurement: 5/5 points
+    \item Max last k days: 5/5 points
+    \item Temperature prediction: 5/5 points
+    \item Day matching: 5/5 points
+\end{itemize}
+
+% ============================================================================
+\section{Conclusion}
+% ============================================================================
+
+This homework demonstrated the power of PyTorch's tensor operations for implementing machine learning algorithms efficiently. Key takeaways include:
+
+\begin{enumerate}
+    \item \textbf{Vectorization}: Replacing explicit loops with tensor operations dramatically improves both code clarity and computational efficiency.
+
+    \item \textbf{Broadcasting}: PyTorch's broadcasting semantics enable elegant solutions for operations that would otherwise require nested loops.
+
+    \item \textbf{Reduction Operations}: Functions like \texttt{sum()}, \texttt{mean()}, \texttt{max()}, and \texttt{argmin()} with dimension parameters are fundamental building blocks for tensor computations.
+
+    \item \textbf{Composability}: Complex operations (like 2D prefix sums or pairwise distance matrices) can be built by composing simpler tensor operations.
+\end{enumerate}
+
+All implementations pass the local grader tests and adhere to the constraint of using only PyTorch operations without explicit loops or conditional statements.
+
+\end{document}
